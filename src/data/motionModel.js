@@ -174,6 +174,22 @@ export function staleCoastLimitSeconds({
   contactGraceSec = 60,
   maximumSec = 300,
 } = {}) {
+  return coastLimitSeconds(
+    fixEpochMs,
+    lastContactEpochMs,
+    minimumSec,
+    contactGraceSec,
+    maximumSec,
+  );
+}
+
+function coastLimitSeconds(
+  fixEpochMs,
+  lastContactEpochMs,
+  minimumSec,
+  contactGraceSec,
+  maximumSec,
+) {
   const floor = Math.max(0, Number.isFinite(minimumSec) ? minimumSec : 60);
   const ceiling = Math.max(
     floor,
@@ -215,6 +231,10 @@ export const STALE_HOLD_MAX_HEIGHT_M = 150;
  * @returns {boolean}
  */
 export function staleHoldsAtLastReport({ onGround, heightM, groundM } = {}) {
+  return holdsAtLastReport(onGround, heightM, groundM);
+}
+
+function holdsAtLastReport(onGround, heightM, groundM) {
   if (onGround === true) return true;
   return (
     Number.isFinite(heightM) &&

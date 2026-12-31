@@ -6,8 +6,10 @@ export function approxDistanceKm(lat1, lon1, lat2, lon2) {
   const dLat = (lat2 - lat1) * 111.32;
   let dLonDeg = lon2 - lon1;
   dLonDeg -= 360 * Math.round(dLonDeg / 360);
+  /** @assert Math.abs(dLonDeg) <= 3000 */
   const dLon =
     dLonDeg * 111.32 * Math.cos((((lat1 + lat2) / 2) * Math.PI) / 180);
+  /** @assert Math.abs(dLat) <= 100000 && Math.abs(dLon) <= 1000000 */
   return Math.hypot(dLat, dLon);
 }
 

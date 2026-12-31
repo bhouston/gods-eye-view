@@ -164,12 +164,15 @@ export function destinationPoint(
 export function pointInRing(ring, lat, lon) {
   if (!Array.isArray(ring) || ring.length < 3) return false;
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+  let j = ring.length - 1;
+  /** @invariant 0 <= i && (ring.length === 0 ? !inside : 0 <= j && j < ring.length) */
+  for (let i = 0; i < ring.length; i += 1) {
     const [xi, yi] = ring[i];
     const [xj, yj] = ring[j];
     const intersects =
       yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
     if (intersects) inside = !inside;
+    j = i;
   }
   return inside;
 }

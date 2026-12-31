@@ -34,10 +34,13 @@ const MAX_STANDOFF_M = 100_000;
  * @returns {number} Metres.
  */
 export function anchoredStandoffM({ minRangeM, speedMps } = {}) {
-  const moving = Number.isFinite(speedMps) ? Math.max(0, speedMps) : 0;
+  const moving =
+    typeof speedMps === 'number' && Number.isFinite(speedMps)
+      ? Math.max(0, speedMps)
+      : 0;
   return Math.max(
     MIN_STANDOFF_M,
-    Number.isFinite(minRangeM) ? minRangeM : 0,
+    typeof minRangeM === 'number' && Number.isFinite(minRangeM) ? minRangeM : 0,
     Math.min(MAX_STANDOFF_M, moving * STANDOFF_SECONDS),
   );
 }

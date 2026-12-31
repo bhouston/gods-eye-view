@@ -291,6 +291,11 @@ export function schedulePackEndMs(raw) {
 function upperBound(starts, ms) {
   let lo = 0;
   let hi = starts.length;
+  /**
+   * @invariant 0 <= lo && lo <= hi && hi <= starts.length
+   * @invariant lo === 0 || starts[lo - 1] <= ms
+   * @invariant hi === starts.length || !(starts[hi] <= ms)
+   */
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (starts[mid] <= ms) lo = mid + 1;

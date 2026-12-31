@@ -184,6 +184,7 @@ export function initialBearingDeg(from, to) {
  * @returns {number[]} Strictly increasing, each 0 < i < track.length.
  */
 export function trackBreaks(track, stepMs) {
+  /** @type {int[]} */
   const breaks = [];
   if (!Array.isArray(track) || !(stepMs > 0)) return breaks;
   for (let i = 1; i < track.length; i += 1)

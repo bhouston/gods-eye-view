@@ -35,6 +35,7 @@ function bit(bytes, index) {
 
 function bits(bytes, start, length) {
   let value = 0;
+  /** @invariant 0 <= index && index <= length && 0 <= value && value < 2 ** index */
   for (let index = 0; index < length; index += 1) {
     value = value * 2 + bit(bytes, start + index);
   }
@@ -55,14 +56,24 @@ function cprNl(latitude) {
 
 function normalizeLongitude(longitude) {
   let normalized = longitude;
+  /**
+   * @invariant normalized <= 720 && (longitude < -180 || normalized >= -180)
+   * @invariant longitude > 180 || normalized === longitude
+   * @decreases normalized > 540 ? 2n : normalized > 180 ? 1n : 0n
+   */
   while (normalized > 180) normalized -= 360;
+  /**
+   * @invariant -720 <= normalized && normalized <= 180
+   * @invariant longitude < -180 || longitude > 180 || normalized === longitude
+   * @decreases normalized < -540 ? 2n : normalized < -180 ? 1n : 0n
+   */
   while (normalized < -180) normalized += 360;
   return normalized;
 }
 
 function validReference(reference) {
   return (
-    Boolean(reference) &&
+    !!reference &&
     Number.isFinite(reference.latitude) &&
     Number.isFinite(reference.longitude)
   );
@@ -110,6 +121,13 @@ function decodeLocalCpr(frame, reference) {
   return { latitude, longitude };
 }
 
+function globalLatitude(latitudeIndex, zones, encoded) {
+  const latitude =
+    (360 / zones) *
+    (positiveModulo(latitudeIndex, zones) + encoded / CPR_SCALE);
+  return latitude >= 270 ? latitude - 360 : latitude;
+}
+
 function decodeGlobalCpr(even, odd) {
   if (
     !even ||
@@ -120,12 +138,8 @@ function decodeGlobalCpr(even, odd) {
   const latitudeIndex = Math.floor(
     (59 * even.latitude - 60 * odd.latitude) / CPR_SCALE + 0.5,
   );
-  let evenLatitude =
-    6 * (positiveModulo(latitudeIndex, 60) + even.latitude / CPR_SCALE);
-  let oddLatitude =
-    (360 / 59) * (positiveModulo(latitudeIndex, 59) + odd.latitude / CPR_SCALE);
-  if (evenLatitude >= 270) evenLatitude -= 360;
-  if (oddLatitude >= 270) oddLatitude -= 360;
+  const evenLatitude = globalLatitude(latitudeIndex, 60, even.latitude);
+  const oddLatitude = globalLatitude(latitudeIndex, 59, odd.latitude);
   if (cprNl(evenLatitude) !== cprNl(oddLatitude)) return null;
 
   const useOdd = odd.receivedAt > even.receivedAt;
@@ -232,6 +246,13 @@ function decodeCallsign(bytes) {
   return callsign.replace(/[_#]/g, ' ').trim();
 }
 
+function trackAngle(eastWest, northSouth) {
+  return positiveModulo(
+    (Math.atan2(eastWest, northSouth) * 180) / Math.PI,
+    360,
+  );
+}
+
 function decodeVelocity(bytes) {
   const subtype = bits(bytes, 37, 3);
   if (subtype !== 1 && subtype !== 2) return null;
@@ -243,10 +264,7 @@ function decodeVelocity(bytes) {
   const northSouth =
     (northSouthRaw - 1) * multiplier * (bit(bytes, 56) ? -1 : 1);
   const speedKt = hypot2(eastWest, northSouth);
-  const headingDeg = positiveModulo(
-    (Math.atan2(eastWest, northSouth) * 180) / Math.PI,
-    360,
-  );
+  const headingDeg = trackAngle(eastWest, northSouth);
   const verticalRaw = bits(bytes, 69, 9);
   const verticalRateFpm = verticalRaw
     ? (verticalRaw - 1) * 64 * (bit(bytes, 68) ? -1 : 1)

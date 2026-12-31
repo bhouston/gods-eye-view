@@ -10,7 +10,9 @@ export const TWO_PI = Math.PI * 2;
 export const PI_OVER_TWO = Math.PI / 2;
 export const EPSILON14 = 1e-14;
 
-export const vec = (x = 0, y = 0, z = 0) => ({ x, y, z });
+export function vec(x = 0, y = 0, z = 0) {
+  return { x, y, z };
+}
 /** Whether `v` is an object with finite x, y and z. */
 export const finiteVector = (v) =>
   Boolean(v) &&
@@ -98,16 +100,28 @@ export function hypot3(x, y, z) {
   return Math.sqrt(sum) * max;
 }
 export const clone = (a) => ({ x: a.x, y: a.y, z: a.z });
-export const add = (a, b) => vec(a.x + b.x, a.y + b.y, a.z + b.z);
-export const sub = (a, b) => vec(a.x - b.x, a.y - b.y, a.z - b.z);
-export const scale = (a, s) => vec(a.x * s, a.y * s, a.z * s);
+export function add(a, b) {
+  return vec(a.x + b.x, a.y + b.y, a.z + b.z);
+}
+export function sub(a, b) {
+  return vec(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+export function scale(a, s) {
+  return vec(a.x * s, a.y * s, a.z * s);
+}
 export const negate = (a) => vec(-a.x, -a.y, -a.z);
-export const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+export function dot(a, b) {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
 export const cross = (a, b) =>
   vec(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
-export const magnitude = (a) => Math.sqrt(dot(a, a));
+export function magnitude(a) {
+  return Math.sqrt(dot(a, a));
+}
 /** Straight-line (chord) distance, not along the surface. */
-export const distance = (a, b) => Math.sqrt(distanceSquared(a, b));
+export function distance(a, b) {
+  return Math.sqrt(distanceSquared(a, b));
+}
 /**
  * The squared chord distance, allocating nothing: what per-frame code
  * compares and, through `Math.sqrt`, measures with (bit for bit `distance`).
@@ -154,8 +168,12 @@ export function normalize(a) {
 // bit for bit its own.
 export const RADIANS_PER_DEGREE = Math.PI / 180;
 const DEGREES_PER_RADIAN = 180 / Math.PI;
-export const toRadians = (degrees) => degrees * RADIANS_PER_DEGREE;
-export const toDegrees = (radians) => radians * DEGREES_PER_RADIAN;
+export function toRadians(degrees) {
+  return degrees * RADIANS_PER_DEGREE;
+}
+export function toDegrees(radians) {
+  return radians * DEGREES_PER_RADIAN;
+}
 /** A point on the unit sphere, for comparing distances with one dot product. */
 export function unitVector(lat, lon, out = { x: 0, y: 0, z: 0 }) {
   const phi = (lat * Math.PI) / 180;
@@ -166,7 +184,9 @@ export function unitVector(lat, lon, out = { x: 0, y: 0, z: 0 }) {
   out.z = Math.sin(phi);
   return out;
 }
-export const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+export function clamp(v, lo, hi) {
+  return Math.min(hi, Math.max(lo, v));
+}
 /** `a` to `b` by `t`, written as the default renderer writes it. */
 export const lerp = (a, b, t) => (1 - t) * a + t * b;
 /** Hermite ease of `x` between two edges, clamped to [0, 1]. */
@@ -176,7 +196,9 @@ export function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 /** Degrees in [0, 360). */
-export const norm360 = (deg) => ((deg % 360) + 360) % 360;
+export function norm360(deg) {
+  return ((deg % 360) + 360) % 360;
+}
 /** Degrees in (-180, 180]. */
 export function norm180(deg) {
   const n = norm360(deg);
@@ -184,7 +206,9 @@ export function norm180(deg) {
 }
 /** Longitude in [-180, 180). */
 export const wrapLongitude = (lon) => ((((lon + 180) % 360) + 360) % 360) - 180;
-export const acosClamped = (v) => Math.acos(clamp(v, -1, 1));
+export function acosClamped(v) {
+  return Math.acos(clamp(v, -1, 1));
+}
 export const equalsEpsilon = (a, b, eps) => Math.abs(a - b) <= eps;
 
 /** An angle in [0, 2π). */

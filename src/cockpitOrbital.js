@@ -345,6 +345,10 @@ export function zoomTransitionBlurPx(
   progress,
   { maxBlurPx = ORBITAL_MAX_BLUR_PX, reducedMotion = false } = {},
 ) {
+  return blurAt(progress, maxBlurPx, reducedMotion);
+}
+
+function blurAt(progress, maxBlurPx, reducedMotion) {
   if (reducedMotion || !Number.isFinite(progress)) return 0;
   const p = Math.min(1, Math.max(0, progress));
   return Math.max(0, maxBlurPx) * Math.sin(Math.PI * p);
@@ -414,6 +418,10 @@ export function zoomSettleHolding(
   tilesLoaded,
   { maxHoldMs = ORBITAL_SETTLE_MAX_MS } = {},
 ) {
+  return holdsUntil(sinceLandedMs, tilesLoaded, maxHoldMs);
+}
+
+function holdsUntil(sinceLandedMs, tilesLoaded, maxHoldMs) {
   return !tilesLoaded && Math.max(0, sinceLandedMs || 0) < maxHoldMs;
 }
 

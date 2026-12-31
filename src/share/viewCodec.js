@@ -927,11 +927,9 @@ function wrapAngle(value, fallback = 0) {
 
 function latitudeOr(value, fallback) {
   if (!finite(value)) return fallback;
-  return (
-    Math.round(clamp(Number(value), -90, 90) * COORDINATE_SCALE) /
-      COORDINATE_SCALE +
-    0
-  );
+  const units = Math.round(clamp(Number(value), -90, 90) * COORDINATE_SCALE);
+  /** @assert -900000 <= units && units <= 900000 */
+  return units / COORDINATE_SCALE + 0;
 }
 
 function longitudeOr(value, fallback) {

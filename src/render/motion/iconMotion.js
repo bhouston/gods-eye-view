@@ -622,7 +622,7 @@ export function motionEndsAt(item) {
   else if (motion?.kind === 'arc') end = motion.t0 + motion.maxDtS * 1000;
   const glide = item.courseGlide;
   // Turning at most half a turn at its rate.
-  if (glide?.rateDps > 0)
+  if (glide && glide.rateDps > 0)
     end = Math.max(end, glide.t0 + (180 / glide.rateDps) * 1000);
   return end;
 }

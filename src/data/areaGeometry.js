@@ -22,7 +22,9 @@
 import { hypot2 } from '../geo/vector.js';
 
 const EARTH_RADIUS_KM = 6371;
-const toRad = (degrees) => (degrees * Math.PI) / 180;
+function toRad(degrees) {
+  return (degrees * Math.PI) / 180;
+}
 
 const validPair = (p) =>
   Array.isArray(p) &&
@@ -119,7 +121,9 @@ function ringBbox(ring) {
 /** Even-odd ray cast. */
 function pointInRingXY(ring, lon, lat) {
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+  let j = ring.length - 1;
+  /** @invariant 0 <= i && (ring.length === 0 ? !inside : 0 <= j && j < ring.length) */
+  for (let i = 0; i < ring.length; i += 1) {
     const xi = ring[i][0];
     const yi = ring[i][1];
     const xj = ring[j][0];
@@ -129,6 +133,7 @@ function pointInRingXY(ring, lon, lat) {
       lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
     )
       inside = !inside;
+    j = i;
   }
   return inside;
 }

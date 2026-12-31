@@ -21,7 +21,10 @@ export function kilometreDigits(meters) {
  */
 export function distanceParts(meters, { metreStep = 1, exactBelowM = 0 } = {}) {
   if (!Number.isFinite(meters) || meters < 0) return null;
-  const step = meters < exactBelowM ? 1 : metreStep;
+  return shownDistance(meters, meters < exactBelowM ? 1 : metreStep);
+}
+
+function shownDistance(meters, step) {
   const shownMeters = Math.round(meters / step) * step;
   if (shownMeters < 1000) return { value: shownMeters, unit: 'm', digits: 0 };
   const digits = kilometreDigits(meters);
@@ -52,6 +55,10 @@ export function formatDistanceText(meters, options) {
  */
 export function areaParts(m2) {
   if (!Number.isFinite(m2) || m2 < 0) return null;
+  return shownArea(m2);
+}
+
+function shownArea(m2) {
   const whole = Math.round(m2);
   if (whole < 1e4) return { value: whole, unit: 'm²', digits: 0 };
   const ha = Math.round(m2 / 1e3) / 10;
