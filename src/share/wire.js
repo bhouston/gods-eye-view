@@ -32,7 +32,13 @@ const BASE64URL_INDEX = new Map(
   [...BASE64URL].map((char, index) => [char, index]),
 );
 
-/** Unpadded base64url text for `bytes`. */
+/**
+ * Unpadded base64url text for `bytes`.
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ * @requires bytes.length <= 100000
+ * @ensures (bytes.length === 0) === (result.length === 0)
+ */
 export function encodeBase64Url(bytes) {
   let out = '';
   for (let i = 0; i < bytes.length; i += 3) {
@@ -79,6 +85,10 @@ export function decodeBase64Url(text) {
  * CRC-8 (polynomial x⁸ + x² + x + 1, 0x07; initial value 0; no reflection;
  * no final XOR) of `bytes`. A degree-8 CRC detects every error burst of up to
  * 8 bits, so any one mistyped base64url character (6 bits) is caught.
+ * @param {Uint8Array} bytes
+ * @returns {int}
+ * @ensures 0 <= result && result <= 255
+ * @ensures bytes.length > 0 || result === 0
  */
 export function crc8(bytes) {
   let crc = 0;
@@ -90,7 +100,15 @@ export function crc8(bytes) {
   return crc;
 }
 
-/** Map a signed integer onto the unsigned varint space (0,-1,1,-2 → 0,1,2,3). */
+/**
+ * Map a signed integer onto the unsigned varint space (0,-1,1,-2 → 0,1,2,3).
+ * @param {int} value
+ * @returns {number}
+ * @requires Math.abs(value) <= 4503599627370495
+ * @ensures result >= 0 && Number.isSafeInteger(result)
+ * @ensures value < 0 || result === value * 2
+ * @ensures value >= 0 || result === -value * 2 - 1
+ */
 export function zigzag(value) {
   return value >= 0 ? value * 2 : -value * 2 - 1;
 }
@@ -153,7 +171,13 @@ export class WireWriter {
   }
 }
 
-/** Printable-ASCII bytes for `text`; anything else is a programming error. */
+/**
+ * Printable-ASCII bytes for `text`; anything else is a programming error.
+ * @param {string} text
+ * @returns {int[]}
+ * @ensures result.length === text.length
+ * @ensures result.every((code) => 32 <= code && code <= 126)
+ */
 export function asciiBytes(text) {
   const bytes = [];
   for (let i = 0; i < text.length; i += 1) {

@@ -78,6 +78,9 @@ export function iconSmoothMax(a, b, k = ICON_SMOOTH_MAX_K_PX) {
  * @param {number} trueSizeM Quad diameter in world metres.
  * @param {number} metersPerPixel CSS metres per pixel at the icon's eye depth.
  * @returns {number}
+ * @requires metersPerPixel !== Infinity
+ * @ensures result >= 0
+ * @ensures (trueSizeM > 0 && metersPerPixel > 0) || result === 0
  */
 export function iconTrueSizePx(trueSizeM, metersPerPixel) {
   if (!(trueSizeM > 0) || !(metersPerPixel > 0)) return 0;
@@ -115,6 +118,10 @@ export function iconDrawnPx(
  * @param {number} symPx Symbolic sprite size in CSS px at this range.
  * @param {number} [k=ICON_SMOOTH_MAX_K_PX]
  * @returns {{prewarmPx: number, addPx: number, keepPx: number}}
+ * @requires 0 <= k && k <= 1e6 && Number.isFinite(symPx)
+ * @ensures result.prewarmPx >= 12 && result.keepPx >= 16 && result.addPx >= 20
+ * @ensures result.keepPx <= result.addPx
+ * @ensures symPx < 16 || symPx > 20 || result.addPx === 20
  */
 export function iconModelHandoffThresholds(symPx, k = ICON_SMOOTH_MAX_K_PX) {
   const s = Math.max(0, symPx);
@@ -161,6 +168,8 @@ export function iconModelMatchMinPixelSize({
  * @param {number} truePx
  * @param {number} [k=ICON_SMOOTH_MAX_K_PX]
  * @returns {number}
+ * @requires symPx <= 1e6 && Number.isFinite(truePx) && 0 <= k && k <= 1e6 && Number.isFinite(symPx)
+ * @ensures (symPx > 0 && truePx > 0) || result === 0
  */
 export function iconTrueSizeTintMix(symPx, truePx, k = ICON_SMOOTH_MAX_K_PX) {
   if (!(symPx > 0) || !(truePx > 0)) return 0;
@@ -173,6 +182,8 @@ export function iconTrueSizeTintMix(symPx, truePx, k = ICON_SMOOTH_MAX_K_PX) {
  * angle view sprite (`1`) over `[VIEW_GLYPH_FADE_MIN_PX, VIEW_GLYPH_FADE_MAX_PX]`.
  * @param {number} drawnPx
  * @returns {number}
+ * @requires Number.isFinite(drawnPx)
+ * @ensures !(drawnPx <= 10) || result === 0
  */
 export function iconViewGlyphWeight(drawnPx) {
   return smoothstep(VIEW_GLYPH_FADE_MIN_PX, VIEW_GLYPH_FADE_MAX_PX, drawnPx);
@@ -187,6 +198,11 @@ export function iconViewGlyphWeight(drawnPx) {
  * @param {number} t0 Start wall-clock seconds.
  * @param {number} rate Signed rate (`±1 / durationS`), or 0.
  * @returns {number}
+ * @requires Math.abs(wallTime) <= 1e12 && Math.abs(t0) <= 1e12 && Math.abs(rate) <= 1e6
+ * @ensures 0 <= result && result <= 1
+ * @ensures rate !== 0 || result === 1
+ * @ensures !(rate < 0 && wallTime <= t0) || result === 1
+ * @ensures !(rate > 0 && wallTime <= t0) || result === 0
  */
 export function iconDissolveAlpha(wallTime, t0, rate) {
   if (!rate) return 1;
@@ -233,10 +249,12 @@ export function iconDissolveReverse(
  * Cesium's `czm_metersPerPixel(positionEC)` for a perspective camera.
  * Returns `NaN` when the point is behind the eye or camera/viewport info is
  * missing.
- * @param {{position: {x:number,y:number,z:number}, direction: {x:number,y:number,z:number}, fovy: number}|null|undefined} pose
- * @param {{x:number,y:number,z:number}|null|undefined} position
+ * @param {{ readonly position: { readonly x: number, readonly y: number, readonly z: number }, readonly direction: { readonly x: number, readonly y: number, readonly z: number }, readonly fovy: number } | null | undefined} pose
+ * @param {{ readonly x: number, readonly y: number, readonly z: number } | null | undefined} position
  * @param {number} viewportHeightCssPx
  * @returns {number}
+ * @ensures (pose !== null && pose !== undefined && position !== null && position !== undefined) || Number.isNaN(result)
+ * @ensures viewportHeightCssPx > 0 || Number.isNaN(result)
  */
 export function cssMetersPerPixel(pose, position, viewportHeightCssPx) {
   if (
@@ -311,9 +329,11 @@ export function sizeOrientedBracket(
  * Match Cesium's shader-side `czm_nearFarScalar` interpolation (squared camera
  * distance with a 0.2 exponent) so CPU model-handoff eligibility agrees with
  * the GPU icon shader's symbolic size at every distance.
- * @param {{near:number,nearValue:number,far:number,farValue:number}|null|undefined} curve
+ * @param {{ readonly near: number, readonly nearValue: number, readonly far: number, readonly farValue: number } | null | undefined} curve
  * @param {number} distanceM
  * @returns {number}
+ * @requires curve === null || curve === undefined || (Math.abs(curve.nearValue) <= 1e6 && Math.abs(curve.farValue) <= 1e6)
+ * @ensures (curve !== null && curve !== undefined && Number.isFinite(distanceM)) || result === 1
  */
 export function iconNearFarScale(curve, distanceM) {
   if (!curve || !Number.isFinite(distanceM)) return 1;

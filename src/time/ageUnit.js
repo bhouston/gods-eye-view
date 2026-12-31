@@ -18,6 +18,9 @@ export const AGE_CODE_UNIT = 10_000_000;
  * `ms` is not a number. Never under 1 s.
  * @param {number} ms Elapsed milliseconds.
  * @returns {number}
+ * @ensures (result === -1) === !Number.isFinite(ms)
+ * @requires Math.abs(ms) <= 8.64e15 || !Number.isFinite(ms)
+ * @ensures !(1000 <= ms && ms < 60000) || (result * 1000 <= ms && ms < result * 1000 + 1000)
  */
 export function ageCode(ms) {
   if (!Number.isFinite(ms)) return -1;

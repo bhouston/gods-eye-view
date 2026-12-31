@@ -203,7 +203,12 @@ export function filterFires(fires, filter = DEFAULT_FIRE_FILTER) {
   return fires.filter((fire) => firePassesFilter(fire, filter));
 }
 
-/** True when the filter hides nothing. */
+/**
+ * True when the filter hides nothing.
+ * @param {{ readonly minFrp: number, readonly confidence: string | null }} filter
+ * @returns {boolean}
+ * @ensures !result || !(filter.minFrp > 0)
+ */
 export function isDefaultFireFilter(filter) {
   return (
     !(filter?.minFrp > 0) &&

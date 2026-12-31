@@ -188,7 +188,13 @@ export function feedJudgement(
   return null;
 }
 
-/** Whether an observation is on the ground, or low and slow. */
+/**
+ * Whether an observation is on the ground, or low and slow.
+ * @param {{ readonly latitude: number, readonly longitude: number, readonly onGround?: boolean, readonly baroAltitudeM: number, readonly speedMps: number }} o
+ * @returns {boolean}
+ * @ensures !result || (Number.isFinite(o.latitude) && Number.isFinite(o.longitude))
+ * @ensures !result || o.onGround === true || o.baroAltitudeM < 1500
+ */
 function lowContact(o) {
   if (!Number.isFinite(o?.latitude) || !Number.isFinite(o?.longitude))
     return false;
@@ -200,6 +206,12 @@ function lowContact(o) {
   );
 }
 
+/**
+ * @param {number} lat
+ * @returns {number}
+ * @requires -90 <= lat && lat <= 90
+ * @ensures 0 <= result && result <= 1801
+ */
 const latCell = (lat) => Math.floor((lat + 90) / CELL_DEG);
 const lonCell = (lon) =>
   ((Math.floor((lon + 180) / CELL_DEG) % LON_CELLS) + LON_CELLS) % LON_CELLS;

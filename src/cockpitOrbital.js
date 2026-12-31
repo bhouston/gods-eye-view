@@ -190,6 +190,8 @@ export function sensorSwathZoom(altitudeM, sensorSwathKm, aspect, maxZoom) {
  * Angular radius of the Earth's disk seen from an altitude, radians.
  * @param {number} altitudeM Height above the mean sphere, metres.
  * @returns {number} Half-angle from nadir to the limb (π/2 at the surface).
+ * @requires !(altitudeM > 1e12)
+ * @ensures 0 <= result && result <= 2
  */
 export function earthAngularRadiusRad(altitudeM) {
   const h = Math.max(0, Number.isFinite(altitudeM) ? altitudeM : 0);
@@ -205,6 +207,8 @@ export function earthAngularRadiusRad(altitudeM) {
  * as an eccentric orbit climbs: GPS (~20,200 km) opens at ~32°, GEO at ~20°.
  * @param {number} altitudeM Satellite altitude, metres.
  * @returns {number} Vertical field of view, radians.
+ * @requires !(altitudeM > 1e12)
+ * @ensures 0 <= result && result <= 1.0472
  */
 export function orbitalBaseFovRad(altitudeM) {
   const diskFov = 2 * earthAngularRadiusRad(altitudeM) * ORBITAL_DISK_MARGIN;
@@ -348,6 +352,15 @@ export function zoomTransitionBlurPx(
   return blurAt(progress, maxBlurPx, reducedMotion);
 }
 
+/**
+ * @param {number} progress
+ * @param {number} maxBlurPx
+ * @param {boolean} reducedMotion
+ * @returns {number}
+ * @requires 0 <= maxBlurPx && maxBlurPx <= 1000
+ * @ensures -1000 <= result && result <= maxBlurPx
+ * @ensures !reducedMotion || result === 0
+ */
 function blurAt(progress, maxBlurPx, reducedMotion) {
   if (reducedMotion || !Number.isFinite(progress)) return 0;
   const p = Math.min(1, Math.max(0, progress));
@@ -421,6 +434,14 @@ export function zoomSettleHolding(
   return holdsUntil(sinceLandedMs, tilesLoaded, maxHoldMs);
 }
 
+/**
+ * @param {number} sinceLandedMs
+ * @param {boolean} tilesLoaded
+ * @param {number} maxHoldMs
+ * @returns {boolean}
+ * @ensures !tilesLoaded || !result
+ * @ensures !result || sinceLandedMs < maxHoldMs || Number.isNaN(sinceLandedMs)
+ */
 function holdsUntil(sinceLandedMs, tilesLoaded, maxHoldMs) {
   return !tilesLoaded && Math.max(0, sinceLandedMs || 0) < maxHoldMs;
 }
@@ -459,8 +480,10 @@ export function offNadirCentreMeetsEarth(altitudeM, offset = {}) {
  * the frame's right) stretches its width by 1/cos², tilting along it (north,
  * the frame's top) by 1/cos. 1 at nadir; an approximation, so the HUD marks
  * the width it scales with ≈.
- * @param {{northDeg?: number, eastDeg?: number}} [offset] Tilt in degrees.
+ * @param {{ readonly northDeg?: number, readonly eastDeg?: number }} [offset] Tilt in degrees.
  * @returns {number} At least 1.
+ * @requires !(Math.abs(northDeg) > 1e6) && !(Math.abs(eastDeg) > 1e6)
+ * @ensures result >= 1
  */
 export function offNadirSwathScale({ northDeg = 0, eastDeg = 0 } = {}) {
   const n = ((Number.isFinite(northDeg) ? northDeg : 0) * Math.PI) / 180;

@@ -3,6 +3,8 @@
  * The cut is taken on the tenth that prints, so 9.96 km reads 10 km, not 10.0.
  * @param {number} meters
  * @returns {0|1}
+ * @requires 0 <= meters
+ * @ensures (result === 1) === (meters < 9950)
  */
 export function kilometreDigits(meters) {
   return Math.round(meters / 100) < 100 ? 1 : 0;
@@ -24,6 +26,15 @@ export function distanceParts(meters, { metreStep = 1, exactBelowM = 0 } = {}) {
   return shownDistance(meters, meters < exactBelowM ? 1 : metreStep);
 }
 
+/**
+ * @param {number} meters
+ * @param {number} step
+ * @returns {{ value: number, unit: string, digits: number }}
+ * @requires 0 <= meters && meters <= 1e12 && (step === 1 || step === 10)
+ * @ensures result.unit === 'm' || result.unit === 'km'
+ * @ensures result.unit !== 'm' || (result.value < 1000 && result.digits === 0)
+ * @ensures result.unit !== 'km' || result.digits === 0 || result.digits === 1
+ */
 function shownDistance(meters, step) {
   const shownMeters = Math.round(meters / step) * step;
   if (shownMeters < 1000) return { value: shownMeters, unit: 'm', digits: 0 };
@@ -58,6 +69,14 @@ export function areaParts(m2) {
   return shownArea(m2);
 }
 
+/**
+ * @param {number} m2
+ * @returns {{ value: number, unit: string, digits: number }}
+ * @requires 0 <= m2 && m2 <= 1e18
+ * @ensures result.unit !== 'm²' || (result.value < 10000 && result.digits === 0)
+ * @ensures result.unit !== 'ha' || (result.value < 100 && result.digits === 1)
+ * @ensures result.unit !== 'km²' || result.digits === 2
+ */
 function shownArea(m2) {
   const whole = Math.round(m2);
   if (whole < 1e4) return { value: whole, unit: 'm²', digits: 0 };

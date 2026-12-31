@@ -14,7 +14,14 @@ export function formatHeadingReadout(degrees) {
   return String(roundHeadingDegrees(degrees)).padStart(3, '0');
 }
 
-/** Advance a displayed heading along the shortest arc without exceeding a slew rate. */
+/**
+ * Advance a displayed heading along the shortest arc without exceeding a slew rate.
+ * @param {number} current
+ * @param {number} target
+ * @param {number} maxStepDeg
+ * @returns {number}
+ * @ensures 0 <= result && result < 360
+ */
 export function slewHeading(current, target, maxStepDeg) {
   const from = normalizeHeading(current);
   const to = normalizeHeading(target);
@@ -32,6 +39,14 @@ export function slewHeading(current, target, maxStepDeg) {
  * Capping correction below forward speed prevents a late feed fix from
  * becoming a first-person surge or reversal while still removing drift.
  * `dtSec` is the step the anchor advanced by; its caller bounds it.
+ * @param {number} distanceM
+ * @param {number} speedMps
+ * @param {number} dtSec
+ * @returns {number}
+ * @requires !(Math.abs(distanceM) > 1e9) && !(Math.abs(speedMps) > 1e6) && !(Math.abs(dtSec) > 1e6)
+ * @ensures result >= 0
+ * @ensures !(distanceM > 0) || result <= distanceM
+ * @ensures dtSec > 0 || result === 0
  */
 export function cockpitAnchorCorrectionStep(distanceM, speedMps, dtSec) {
   if (
@@ -59,6 +74,9 @@ const COCKPIT_SUBJECT_LATE_SEC = 1;
  * @param {number} elapsedMs Time since the last camera update.
  * @param {number} intervalMs The subject's update interval (0: every frame).
  * @returns {number}
+ * @ensures 0 <= result
+ * @ensures !(elapsedMs <= 0) || result === 0
+ * @ensures !(intervalMs <= 0) || result <= 1
  */
 export function cockpitSubjectStepSec(elapsedMs, intervalMs) {
   const elapsedSec = Number.isFinite(elapsedMs)
@@ -70,7 +88,15 @@ export function cockpitSubjectStepSec(elapsedMs, intervalMs) {
   return Math.min(intervalSec + COCKPIT_SUBJECT_LATE_SEC, elapsedSec);
 }
 
-/** Return whether a throttled cockpit presentation update is due. */
+/**
+ * Return whether a throttled cockpit presentation update is due.
+ * @param {number} nowMs
+ * @param {number} lastUpdateMs
+ * @param {number} intervalMs
+ * @returns {boolean}
+ * @ensures !result || (Number.isFinite(nowMs) && intervalMs >= 0)
+ * @ensures !(Number.isFinite(nowMs) && Number.isFinite(intervalMs) && intervalMs >= 0 && nowMs < lastUpdateMs) || result
+ */
 export function cockpitUiUpdateDue(nowMs, lastUpdateMs, intervalMs) {
   if (!Number.isFinite(nowMs) || !Number.isFinite(intervalMs) || intervalMs < 0)
     return false;
@@ -102,12 +128,14 @@ export const COCKPIT_SUBJECT_LIFT_MPS = 1.5;
  * it asks for jumps; a ridden eye takes the clearance part of it at
  * `rateMps`, while what it needs to stay out of the floor itself (`hardM`)
  * applies at once.
- * @param {number|null} previousM The lift given last update; null on entry.
+ * @param {number} previousM The lift given last update; NaN on entry.
  * @param {number} targetM The lift the floor and clearance ask for (m).
  * @param {number} hardM The lift that keeps the eye out of the floor (m).
  * @param {number} dtSec Seconds since the last update.
  * @param {number} [rateMps]
  * @returns {number} At least 0, at least `hardM`.
+ * @ensures result >= 0
+ * @ensures !Number.isFinite(hardM) || result >= hardM
  */
 export function easeCockpitLift(
   previousM,
@@ -129,6 +157,13 @@ export function easeCockpitLift(
 /**
  * Keep the cockpit camera above the shared rendered-surface floor.
  * Unknown floors preserve the proposed camera height.
+ * @param {number} proposedHeightM
+ * @param {number} groundHeightM
+ * @param {number} clearanceM
+ * @returns {number}
+ * @ensures !Number.isFinite(proposedHeightM) || result >= proposedHeightM
+ * @ensures !(Number.isFinite(proposedHeightM) && Number.isFinite(groundHeightM)) || result >= groundHeightM
+ * @ensures Number.isFinite(groundHeightM) || Object.is(result, proposedHeightM)
  */
 export function cockpitGroundSafeHeight(
   proposedHeightM,
@@ -144,6 +179,11 @@ export function cockpitGroundSafeHeight(
 /**
  * Resolve the cockpit altitude readout without rewriting source aviation data.
  * Confirmed grounded contacts read zero feet; airborne contacts retain MSL.
+ * @param {number} altitudeM
+ * @param {boolean} onGround
+ * @returns {number | null}
+ * @ensures (result === null) === (!onGround && !Number.isFinite(altitudeM))
+ * @ensures !onGround || result === 0
  */
 export function cockpitAltitudeDisplayFt(altitudeM, onGround) {
   if (onGround === true) return 0;
@@ -292,7 +332,13 @@ export function formatCompassDivision(heading) {
   );
 }
 
-/** Choose a readable altitude-tape interval for the current flight level. */
+/**
+ * Choose a readable altitude-tape interval for the current flight level.
+ * @param {number} altitudeFt
+ * @returns {number}
+ * @ensures result === 100 || result === 250 || result === 500
+ * @ensures !(altitudeFt < 5000 && Number.isFinite(altitudeFt)) || result === 100
+ */
 export function altitudeRulerStep(altitudeFt) {
   if (!Number.isFinite(altitudeFt)) return 500;
   const altitude = Math.max(0, altitudeFt);
@@ -342,7 +388,13 @@ export function formatAltitudeRulerTick(valueFt) {
   return String(Math.max(0, Math.round(valueFt))).padStart(5, '0');
 }
 
-/** Choose a readable speed-tape interval for the current ground speed. */
+/**
+ * Choose a readable speed-tape interval for the current ground speed.
+ * @param {number} speedKt
+ * @returns {number}
+ * @ensures result === 10 || result === 20 || result === 25
+ * @ensures !(speedKt < 100 && Number.isFinite(speedKt)) || result === 10
+ */
 export function speedRulerStep(speedKt) {
   if (!Number.isFinite(speedKt)) return 25;
   const speed = Math.max(0, speedKt);
@@ -392,7 +444,13 @@ export function bearingBetweenCoordinates(fromLat, fromLon, toLat, toLon) {
   return normalizeHeading((Math.atan2(y, x) * 180) / Math.PI);
 }
 
-/** Return a target bearing relative to the current heading in the [-180, 180) range. */
+/**
+ * Return a target bearing relative to the current heading in the [-180, 180) range.
+ * @param {number} bearing
+ * @param {number} heading
+ * @returns {number | null}
+ * @ensures (result === null) === !(Number.isFinite(bearing) && Number.isFinite(heading))
+ */
 export function relativeBearing(bearing, heading) {
   if (!Number.isFinite(bearing) || !Number.isFinite(heading)) return null;
   return (

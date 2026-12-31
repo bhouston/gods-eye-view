@@ -162,10 +162,22 @@ export function decodeFeedMessage(bytes) {
   });
 }
 
+/**
+ * @param {number} value
+ * @returns {number | null}
+ * @ensures (result === null) === !Number.isFinite(value)
+ * @ensures result === null || result === value
+ */
 function finiteOrNull(value) {
   return Number.isFinite(value) ? value : null;
 }
 
+/**
+ * @param {string | null | undefined} value
+ * @returns {string | null}
+ * @ensures result === null || result.length > 0
+ * @ensures typeof value === 'string' || result === null
+ */
 function nonEmptyString(value) {
   const text = typeof value === 'string' ? value.trim() : '';
   return text ? text : null;
@@ -177,6 +189,9 @@ function nonEmptyString(value) {
  * @param {number} lat
  * @param {number} lon
  * @returns {boolean}
+ * @ensures !result || (-90 <= lat && lat <= 90 && -180 <= lon && lon <= 180)
+ * @ensures !(lat === 0 && lon === 0) || !result
+ * @ensures !(0.001 <= Math.abs(lat) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) || result
  */
 export function isPlausibleVehiclePosition(lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false;

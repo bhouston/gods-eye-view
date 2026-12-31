@@ -542,6 +542,14 @@ const SPOTLIGHT_LAYERS = new Set([
   'satellites',
 ]);
 const MAX_SPOTLIGHT_BYTES = 1024;
+/**
+ * @param {number} value
+ * @param {number} min
+ * @param {number} max
+ * @returns {boolean}
+ * @ensures !result || (min <= value && value <= max && Number.isFinite(value))
+ * @ensures result || !(min <= value && value <= max) || !Number.isFinite(value)
+ */
 const inRange = (value, min, max) =>
   Number.isFinite(value) && value >= min && value <= max;
 const shortText = (value) =>
@@ -702,6 +710,11 @@ const textUpTo = (max) => (value) =>
   shortText(value) && value.length <= max ? value : undefined;
 const numberIn = (min, max) => (value) =>
   inRange(value, min, max) ? value : undefined;
+/**
+ * @param {string | null | undefined} value
+ * @returns {string | undefined}
+ * @ensures result === undefined || (result === value && 2 <= result.length && result.length <= 8)
+ */
 const callsignPrefix = (value) =>
   typeof value === 'string' && /^[A-Za-z0-9]{2,8}$/.test(value)
     ? value
@@ -906,6 +919,13 @@ export function normalizeLibraryTokens(value) {
   return tokens;
 }
 
+/**
+ * @param {number | string | boolean | null | undefined} value
+ * @returns {boolean}
+ * @ensures typeof value !== 'number' || result === Number.isFinite(value)
+ * @ensures typeof value === 'number' || typeof value === 'string' || !result
+ * @ensures value !== '' || !result
+ */
 const finite = (value) =>
   typeof value === 'number'
     ? Number.isFinite(value)
@@ -914,17 +934,43 @@ const finite = (value) =>
       Number.isFinite(Number(value));
 
 // `+ 0` turns -0 into 0, which is what the decoder produces.
+/**
+ * @param {number} value
+ * @param {number} fallback
+ * @param {number} min
+ * @param {number} max
+ * @returns {number}
+ * @requires Math.abs(value) <= 1e15 || !Number.isFinite(value)
+ * @requires Number.isFinite(min) && Number.isFinite(max) && min <= max && min <= fallback && fallback <= max
+ * @ensures min <= result && result <= max
+ * @ensures !Object.is(result, -0) || Object.is(fallback, -0)
+ */
 function intOr(value, fallback, min, max) {
   return finite(value)
     ? clamp(Math.round(Number(value)), min, max) + 0
     : fallback;
 }
 
+/**
+ * @param {number} value
+ * @param {number} [fallback]
+ * @returns {number}
+ * @requires Math.abs(value) <= 1e15 || !Number.isFinite(value)
+ * @requires 0 <= fallback && fallback < 360
+ * @ensures 0 <= result && result < 360
+ */
 function wrapAngle(value, fallback = 0) {
   if (!finite(value)) return fallback;
   return ((Math.round(Number(value)) % 360) + 360) % 360;
 }
 
+/**
+ * @param {number} value
+ * @param {number} fallback
+ * @returns {number}
+ * @requires -90 <= fallback && fallback <= 90
+ * @ensures -90 <= result && result <= 90
+ */
 function latitudeOr(value, fallback) {
   if (!finite(value)) return fallback;
   const units = Math.round(clamp(Number(value), -90, 90) * COORDINATE_SCALE);
@@ -940,6 +986,11 @@ function longitudeOr(value, fallback) {
   return Math.round(lon * COORDINATE_SCALE) / COORDINATE_SCALE + 0;
 }
 
+/**
+ * @param {number} value
+ * @returns {number | null}
+ * @ensures result === null || (Number.isSafeInteger(result) && result >= 1000)
+ */
 function epochMsOr(value) {
   if (!finite(value)) return null;
   const seconds = Math.floor(Number(value) / 1000);
@@ -948,6 +999,12 @@ function epochMsOr(value) {
     : null;
 }
 
+/**
+ * @param {string | null | undefined} value
+ * @param {string} fallback
+ * @returns {string}
+ * @ensures result === fallback || (result === value && 1 <= result.length && result.length <= 32)
+ */
 function nameOr(value, fallback) {
   return typeof value === 'string' && NAME_GRAMMAR.test(value)
     ? value
@@ -1305,6 +1362,13 @@ export function layerTokenNumber(token) {
   return 36 + a * 36 + LAYER_STATE_TOKEN_ALPHABET.indexOf(token[1]);
 }
 
+/**
+ * @param {int} number
+ * @returns {string | null}
+ * @requires 0 <= number
+ * @ensures (result === null) === (number >= 1332)
+ * @ensures result === null || result.length === (number < 36 ? 1 : 2)
+ */
 export function layerTokenFromNumber(number) {
   const base = LAYER_STATE_TOKEN_ALPHABET.length;
   if (number < base) return LAYER_STATE_TOKEN_ALPHABET[number];
@@ -1401,6 +1465,11 @@ function encodeLayers(writer, layerState, impliedLayerId) {
     writer.bytesField(fieldNumber('layerOptions'), blob.finish());
 }
 
+/**
+ * @param {boolean | null} value
+ * @returns {int}
+ * @ensures (result === 0) === (value === null) && (result === 2) === (value === true) && 0 <= result && result <= 2
+ */
 const triState = (value) => (value === null ? 0 : value ? 2 : 1);
 
 function encodePanels(writer, panelState) {
@@ -1438,7 +1507,20 @@ function encodeStyleParams(writer, style, values) {
 }
 
 const CAMERA_KEYS = new Set(['lat', 'lon', 'alt', 'heading', 'pitch', 'roll']);
+/**
+ * @param {number} degrees
+ * @returns {number}
+ * @requires -180 <= degrees && degrees <= 180
+ * @ensures Number.isInteger(result) && -1800000 <= result && result <= 1800000
+ */
 const coordinateInt = (degrees) => Math.round(degrees * COORDINATE_SCALE);
+/**
+ * @param {number} degrees
+ * @returns {number}
+ * @requires 0 <= degrees && degrees < 360
+ * @ensures -180 < result && result <= 180
+ * @ensures (result < 0 ? result + 360 : result) === degrees || !Number.isInteger(degrees)
+ */
 const signedAngle = (degrees) => (degrees > 180 ? degrees - 360 : degrees);
 const epochSeconds = (ms) => ms / 1000 - SHARE_VIEW_EPOCH_S;
 

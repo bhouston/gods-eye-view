@@ -222,7 +222,14 @@ export function trailing24hWindow(records, nowMs) {
   return { kept, from, until };
 }
 
-/** Trimmed string cell at index, '' for missing columns. */
+/**
+ * Trimmed string cell at index, '' for missing columns.
+ * @param {readonly string[]} parts
+ * @param {int | undefined} index
+ * @returns {string}
+ * @requires index === undefined || (0 <= index && index < parts.length)
+ * @ensures index !== undefined || result === ''
+ */
 function cell(parts, index) {
   if (index === undefined || parts[index] === undefined) return '';
   return parts[index].trim();

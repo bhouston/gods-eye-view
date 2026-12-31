@@ -70,6 +70,8 @@ const MOTION_UNKNOWN_AFTER_MS = 90_000;
  * @param {number} from
  * @param {number} to
  * @returns {number}
+ * @requires 0 <= from && from < 360 && 0 <= to && to < 360
+ * @ensures -180 < result && result <= 180
  */
 function courseDelta(from, to) {
   let delta = ((to - from + 540) % 360) - 180;

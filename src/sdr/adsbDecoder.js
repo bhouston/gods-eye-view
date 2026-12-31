@@ -29,10 +29,25 @@ const FRAME_BITS = 112;
 const FRAME_SAMPLES = PREAMBLE_SAMPLES + FRAME_BITS * 2;
 const STREAM_CARRY_BYTES = (FRAME_SAMPLES - 1) * 2;
 
+/**
+ * @param {Uint8Array} bytes
+ * @param {int} index
+ * @returns {int}
+ * @requires bytes.length <= 1000 && 0 <= index && index < bytes.length * 8
+ * @ensures result === 0 || result === 1
+ */
 function bit(bytes, index) {
   return (bytes[index >> 3] >> (7 - (index & 7))) & 1;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @param {int} start
+ * @param {int} length
+ * @returns {int}
+ * @requires bytes.length <= 1000 && 0 <= start && start <= 8000 && 0 <= length && length <= 32 && start + length <= bytes.length * 8
+ * @ensures 0 <= result && result < 2 ** length
+ */
 function bits(bytes, start, length) {
   let value = 0;
   /** @invariant 0 <= index && index <= length && 0 <= value && value < 2 ** index */
@@ -42,6 +57,13 @@ function bits(bytes, start, length) {
   return value;
 }
 
+/**
+ * @param {number} value
+ * @param {number} divisor
+ * @returns {number}
+ * @requires Math.abs(value) <= 100000 && 1 <= divisor && divisor <= 360
+ * @ensures 0 <= result && result < divisor
+ */
 function positiveModulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
@@ -54,6 +76,13 @@ function cprNl(latitude) {
   return Math.floor((2 * Math.PI) / Math.acos(1 - numerator / denominator));
 }
 
+/**
+ * @param {number} longitude
+ * @returns {number}
+ * @requires -720 <= longitude && longitude <= 720
+ * @ensures -180 <= result && result <= 180
+ * @ensures !(-180 <= longitude && longitude <= 180) || result === longitude
+ */
 function normalizeLongitude(longitude) {
   let normalized = longitude;
   /**
@@ -71,6 +100,11 @@ function normalizeLongitude(longitude) {
   return normalized;
 }
 
+/**
+ * @param {{ readonly latitude: number, readonly longitude: number } | null} reference
+ * @returns {boolean}
+ * @ensures !result || (reference !== null && Number.isFinite(reference.latitude) && Number.isFinite(reference.longitude))
+ */
 function validReference(reference) {
   return (
     !!reference &&
@@ -121,6 +155,14 @@ function decodeLocalCpr(frame, reference) {
   return { latitude, longitude };
 }
 
+/**
+ * @param {number} latitudeIndex
+ * @param {number} zones
+ * @param {number} encoded
+ * @returns {number}
+ * @requires (zones === 59 || zones === 60) && Number.isInteger(latitudeIndex) && Math.abs(latitudeIndex) <= 60 && 0 <= encoded && encoded < 131072
+ * @ensures -90 <= result && result < 270
+ */
 function globalLatitude(latitudeIndex, zones, encoded) {
   const latitude =
     (360 / zones) *
@@ -232,12 +274,25 @@ function decodeSurfaceMovement(movement) {
   return firstKt + (movement - firstCode) * stepKt;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {number | null}
+ * @requires bytes.length === 14
+ * @ensures result === null || (-1000 <= result && result <= 50175)
+ * @ensures result === null || (result + 1000) % 25 === 0
+ */
 function decodeAltitude(bytes) {
   if (!bit(bytes, 47)) return null;
   const encoded = (bits(bytes, 40, 7) << 4) | bits(bytes, 48, 4);
   return encoded * 25 - 1_000;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ * @requires bytes.length === 14
+ * @ensures result.length <= 8
+ */
 function decodeCallsign(bytes) {
   let callsign = '';
   for (let index = 0; index < 8; index += 1) {
@@ -246,6 +301,13 @@ function decodeCallsign(bytes) {
   return callsign.replace(/[_#]/g, ' ').trim();
 }
 
+/**
+ * @param {number} eastWest
+ * @param {number} northSouth
+ * @returns {number}
+ * @requires Math.abs(eastWest) <= 5000 && Math.abs(northSouth) <= 5000
+ * @ensures 0 <= result && result < 360
+ */
 function trackAngle(eastWest, northSouth) {
   return positiveModulo(
     (Math.atan2(eastWest, northSouth) * 180) / Math.PI,
@@ -272,7 +334,13 @@ function decodeVelocity(bytes) {
   return { speedKt, headingDeg, verticalRateFpm };
 }
 
-/** Compute the 24-bit Mode S parity remainder. Valid extended squitters return zero. */
+/**
+ * Compute the 24-bit Mode S parity remainder. Valid extended squitters return zero.
+ * @param {Uint8Array} bytes
+ * @returns {int}
+ * @requires bytes.length <= 1000
+ * @ensures 0 <= result && result < 16777216
+ */
 export function modeSChecksum(bytes) {
   let remainder = 0;
   for (let index = 0; index < bytes.length * 8; index += 1) {

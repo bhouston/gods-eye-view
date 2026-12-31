@@ -66,7 +66,13 @@ const COMPASS = [
   'NW',
   'NNW',
 ];
-/** A bearing in degrees as a 16-point compass code. */
+/**
+ * A bearing in degrees as a 16-point compass code.
+ * @param {number} deg
+ * @returns {string}
+ * @requires Number.isFinite(deg)
+ * @ensures 1 <= result.length && result.length <= 3
+ */
 export const compassOf = (deg) =>
   COMPASS[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
 
@@ -367,11 +373,23 @@ export function passTrack(satrec, lat, lon, pass, stepS = TRACK_STEP_S) {
   );
 }
 
+/**
+ * @param {number} deg
+ * @returns {number}
+ * @requires Number.isFinite(deg)
+ * @ensures -180 <= result && result < 180
+ */
 const wrap180 = (deg) => ((((deg + 180) % 360) + 360) % 360) - 180;
 
 /**
  * Which side of its ground track a place is on, looking the way the
  * satellite moves from ground point `at` to `next`: 'left' or 'right'.
+ * @param {{ readonly lat: number, readonly lon: number }} at
+ * @param {{ readonly lat: number, readonly lon: number }} next
+ * @param {{ readonly lat: number, readonly lon: number }} place
+ * @returns {string}
+ * @requires Math.abs(at.lat) <= 90 && Math.abs(at.lon) <= 720 && Math.abs(next.lat) <= 90 && Math.abs(next.lon) <= 720 && Math.abs(place.lat) <= 90 && Math.abs(place.lon) <= 720
+ * @ensures result === 'left' || result === 'right'
  */
 export function sideOfTrack(at, next, place) {
   const cosLat = Math.cos(at.lat * D2R);
@@ -382,7 +400,13 @@ export function sideOfTrack(at, next, place) {
   return dx * py - dy * px > 0 ? 'left' : 'right';
 }
 
-/** A satellite's mean height (km) from its mean motion, or null. */
+/**
+ * A satellite's mean height (km) from its mean motion, or null.
+ * @param {{ readonly no?: number } | null | undefined} satrec
+ * @returns {number | null}
+ * @ensures satrec !== null && satrec !== undefined || result === null
+ * @ensures result === null || result >= -6371.0088
+ */
 export function meanAltitudeKm(satrec) {
   const radPerS = (satrec?.no ?? 0) / 60;
   if (!(radPerS > 0)) return null;

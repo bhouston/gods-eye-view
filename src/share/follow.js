@@ -73,6 +73,10 @@ const RAD = Math.PI / 180;
  * north and up metres: the camera looks along (heading, pitch) at the entity
  * from `range` metres away. Heading is clockwise from north; a negative pitch
  * looks down, so the camera sits above the entity.
+ * @param {{ readonly range: number, readonly heading: number, readonly pitch: number }} offset
+ * @returns {{ east: number, north: number, up: number }}
+ * @requires 1 <= range && range <= 1e8 && 0 <= heading && heading < 360 && -90 <= pitch && pitch <= 90
+ * @ensures Math.abs(result.east) <= range && Math.abs(result.north) <= range && Math.abs(result.up) <= range
  */
 export function followOffsetToEnu({ range, heading, pitch }) {
   const horizontal = range * Math.cos(pitch * RAD);

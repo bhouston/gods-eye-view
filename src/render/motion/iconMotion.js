@@ -34,13 +34,28 @@ export const LERP_STEP_MS = 1;
 
 const DEG = Math.PI / 180;
 
-/** A lerp's elapsed fraction at `t`, 0..1 (as `motionPositionAt` writes it out). */
+/**
+ * A lerp's elapsed fraction at `t`, 0..1 (as `motionPositionAt` writes it out).
+ * @param {{ readonly t0: number, readonly t1: number }} segment
+ * @param {number} t
+ * @returns {number}
+ * @requires Math.abs(segment.t0) <= 1e15 && Math.abs(segment.t1) <= 1e15 && Math.abs(t) <= 1e15
+ * @ensures 0 <= result && result <= 1
+ * @ensures !(t <= segment.t0) || result === 0
+ */
 function lerpFraction(segment, t) {
   const span = Math.max(segment.t1 - segment.t0, LERP_STEP_MS);
   return Math.min(1, Math.max(0, (t - segment.t0) / span));
 }
 
-/** An arc's elapsed seconds at `t`, clamped to `[minDtS, maxDtS]` (as `motionPositionAt` writes it out). */
+/**
+ * An arc's elapsed seconds at `t`, clamped to `[minDtS, maxDtS]` (as `motionPositionAt` writes it out).
+ * @param {{ readonly t0: number, readonly minDtS: number, readonly maxDtS: number }} segment
+ * @param {number} t
+ * @returns {number}
+ * @requires Number.isFinite(t) && Number.isFinite(segment.t0) && segment.minDtS <= segment.maxDtS
+ * @ensures segment.minDtS <= result && result <= segment.maxDtS
+ */
 function arcSeconds(segment, t) {
   return Math.min(
     segment.maxDtS,
@@ -48,7 +63,16 @@ function arcSeconds(segment, t) {
   );
 }
 
-/** An arc's turn rate, rad/s: 0 under the straight threshold (as `motionPositionAt` writes it out). */
+/**
+ * An arc's turn rate, rad/s: 0 under the straight threshold (as `motionPositionAt` writes it out).
+ * @param {{ readonly turnRateDps?: number }} segment
+ * @returns {number}
+ * @requires segment.turnRateDps === undefined || Math.abs(segment.turnRateDps) <= 1000
+ * @ensures segment.turnRateDps !== undefined || result === 0
+ * @ensures result === 0 || Math.abs(result) >= 1e-4
+ * @ensures segment.turnRateDps === undefined || !(segment.turnRateDps > 0) || result >= 0
+ * @ensures segment.turnRateDps === undefined || !(segment.turnRateDps < 0) || result <= 0
+ */
 function arcOmega(segment) {
   const omega = (segment.turnRateDps || 0) * DEG;
   return Math.abs(omega) < STRAIGHT_BELOW_RAD_PER_S ? 0 : omega;
@@ -612,7 +636,10 @@ export function iconCourse(item, t) {
 /**
  * Until when (epoch ms) an item's drawn position or course may still
  * change: -Infinity for one that holds still, Infinity for none that ends.
- * @param {{motion?: object, courseGlide?: object}} item
+ * @param {{ readonly motion?: { readonly kind: string, readonly t0: number, readonly t1: number, readonly maxDtS: number }, readonly courseGlide?: { readonly rateDps: number, readonly t0: number } }} item
+ * @returns {number}
+ * @requires item.motion === undefined || (Number.isFinite(item.motion.t0) && Number.isFinite(item.motion.t1) && 0 <= item.motion.maxDtS)
+ * @ensures (item.motion !== undefined || item.courseGlide !== undefined) || result === -Infinity
  */
 export function motionEndsAt(item) {
   const motion = item.motion;

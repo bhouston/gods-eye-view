@@ -32,6 +32,10 @@ const EPSILON10 = 1e-10;
  * @param {number} elapsedMs
  * @param {number} durationMs
  * @returns {number}
+ * @requires Number.isFinite(elapsedMs) && durationMs <= 1e9 && !Number.isNaN(durationMs)
+ * @ensures durationMs > 0 || result === 1
+ * @ensures !(elapsedMs <= 0 && durationMs > 0) || result === 0
+ * @ensures result >= 0
  */
 export function followTransitionFraction(elapsedMs, durationMs) {
   if (!(durationMs > 0)) return 1;

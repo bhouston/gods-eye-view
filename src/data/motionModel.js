@@ -96,7 +96,14 @@ export const COURSE_MIN_DPS = 12;
 export const TURN_MIN_SPEED_MPS = 5;
 
 /** 0 at/below COURSE_TRACK_ONLY_MPS, 1 at/above COURSE_CHORD_ONLY_MPS, linear
- *  between. Non-finite speed (unknown) → 1, the legacy chord behavior. */
+ *  between. Non-finite speed (unknown) → 1, the legacy chord behavior.
+ * @param {number} speedMps
+ * @returns {number}
+ * @ensures 0 <= result && result <= 1
+ * @ensures Number.isFinite(speedMps) || result === 1
+ * @ensures !(speedMps <= 15.4 && Number.isFinite(speedMps)) || result === 0
+ * @ensures !(speedMps >= 25.7) || result === 1
+ */
 export function speedRamp(speedMps) {
   if (!Number.isFinite(speedMps)) return 1;
   if (speedMps <= COURSE_TRACK_ONLY_MPS) return 0;
@@ -183,6 +190,17 @@ export function staleCoastLimitSeconds({
   );
 }
 
+/**
+ * @param {number} fixEpochMs
+ * @param {number} lastContactEpochMs
+ * @param {number} minimumSec
+ * @param {number} contactGraceSec
+ * @param {number} maximumSec
+ * @returns {number}
+ * @requires !(Math.abs(fixEpochMs) > 8.64e15) && !(Math.abs(lastContactEpochMs) > 8.64e15)
+ * @ensures result >= 0 && Number.isFinite(result)
+ * @ensures !(Number.isFinite(minimumSec) && Number.isFinite(maximumSec) && 0 <= minimumSec && minimumSec <= maximumSec) || (minimumSec <= result && result <= maximumSec)
+ */
 function coastLimitSeconds(
   fixEpochMs,
   lastContactEpochMs,
@@ -234,6 +252,14 @@ export function staleHoldsAtLastReport({ onGround, heightM, groundM } = {}) {
   return holdsAtLastReport(onGround, heightM, groundM);
 }
 
+/**
+ * @param {boolean} onGround
+ * @param {number} heightM
+ * @param {number} groundM
+ * @returns {boolean}
+ * @ensures onGround !== true || result
+ * @ensures !result || onGround === true || heightM - groundM < 150
+ */
 function holdsAtLastReport(onGround, heightM, groundM) {
   if (onGround === true) return true;
   return (
@@ -274,12 +300,11 @@ export function staleHoldsForFix(fix, { onGround, cachedGroundFloor } = {}) {
  * after it, counting any coast a synthetic fix already took since the real
  * report it was built from (`reportEpochMs`), so a chain of synthetic fixes
  * never coasts further than one report would.
- * @param {object} args
- * @param {{epochMs: number, reportEpochMs?: number, velocity?: number}} args.newest
- * @param {number} args.elapsedSec - Display time past `newest`.
- * @param {number} args.coastLimitSec - Source limit past `newest`.
- * @param {boolean} args.holds
+ * @param {{ readonly newest: { readonly epochMs: number, readonly reportEpochMs: number }, readonly elapsedSec: number, readonly coastLimitSec: number, readonly holds: boolean }} args
  * @returns {number}
+ * @requires Math.abs(newest.epochMs) <= 8.64e15 && !(Math.abs(newest.reportEpochMs) > 8.64e15) && !Number.isNaN(coastLimitSec) && Number.isFinite(elapsedSec)
+ * @ensures 0 <= result && result <= 300
+ * @ensures !holds || result === 0
  */
 export function staleCoastSecondsFrom({
   newest,
@@ -357,11 +382,12 @@ function clearOfAllGround(position) {
  * Seconds to coast past the last report: the elapsed time, bounded by the
  * source's coast limit and STALE_COAST_MAX_SEC; none for a contact that
  * holds.
- * @param {object} args
- * @param {number} args.elapsedSec - Display time past the last report.
- * @param {number} args.coastLimitSec - From `staleCoastLimitSeconds`.
- * @param {boolean} args.holds - From `staleHoldsAtLastReport`.
+ * @param {{ readonly elapsedSec: number, readonly coastLimitSec: number, readonly holds: boolean }} args
  * @returns {number}
+ * @requires !Number.isNaN(coastLimitSec)
+ * @ensures 0 <= result && result <= 300
+ * @ensures !holds || result === 0
+ * @ensures !(elapsedSec >= 0) || result <= elapsedSec
  */
 export function staleCoastSeconds({ elapsedSec, coastLimitSec, holds }) {
   if (holds || !(elapsedSec > 0)) return 0;
@@ -390,6 +416,14 @@ export function limitCourseStep(prevDeg, targetDeg, maxDegPerSec, dtSec) {
  * a FINITE speed below it are skipped — at hover/taxi speed the reported track
  * is GPS-vector noise, not a turn (samples without a speed keep the legacy
  * behavior: no way to tell, so they still count).
+ * @param {readonly { readonly tSec: number, readonly trackDeg: number, readonly speedMps: number }[]} samples
+ * @param {number} [noiseFloorDps]
+ * @param {number} [maxDps]
+ * @param {number} [minSpeedMps]
+ * @returns {number}
+ * @requires 0 <= noiseFloorDps && 0 <= maxDps && samples.every((s) => !(Math.abs(s.trackDeg) > 1e6))
+ * @ensures samples.length >= 2 || result === 0
+ * @ensures Number.isNaN(result) || (-maxDps <= result && result <= maxDps)
  */
 export function estimateTurnRateDps(
   samples,
@@ -698,6 +732,8 @@ export const RECOVER_MIN_M = 5;
  * @param {number} errorM
  * @param {number} speedMps
  * @returns {number}
+ * @requires 0 <= errorM && errorM <= 1e9 && 0 <= speedMps && speedMps <= 1e5
+ * @ensures 3000 <= result && result <= 20000
  */
 export function recoveryMs(errorM, speedMps) {
   const extraMps = RECOVER_MAX_EXTRA_SPEED * Math.max(speedMps || 0, 10);
