@@ -110,7 +110,19 @@ function walkPaths(geojson, visit, point) {
 const pathOf = (owner, index) =>
   index === null ? owner.coordinates : owner[index];
 
-/** Distance from (px, py) to the segment (ax, ay)–(bx, by). */
+/**
+ * Distance from (px, py) to the segment (ax, ay)–(bx, by).
+ * @param {number} px
+ * @param {number} py
+ * @param {number} ax
+ * @param {number} ay
+ * @param {number} bx
+ * @param {number} by
+ * @returns {number}
+ * @requires Math.abs(px) <= 1e8 && Math.abs(py) <= 1e8 && Math.abs(ax) <= 1e8 && Math.abs(ay) <= 1e8 && Math.abs(bx) <= 1e8 && Math.abs(by) <= 1e8
+ * @ensures result >= 0
+ * @ensures !(ax === bx && ay === by && px === ax && py === ay) || result === 0
+ */
 function segmentDistance(px, py, ax, ay, bx, by) {
   const dx = bx - ax;
   const dy = by - ay;

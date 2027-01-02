@@ -29,18 +29,41 @@ const FRAME_BITS = 112;
 const FRAME_SAMPLES = PREAMBLE_SAMPLES + FRAME_BITS * 2;
 const STREAM_CARRY_BYTES = (FRAME_SAMPLES - 1) * 2;
 
+/**
+ * @param {Uint8Array} bytes
+ * @param {int} index
+ * @returns {int}
+ * @requires bytes.length <= 1000 && 0 <= index && index < bytes.length * 8
+ * @ensures result === 0 || result === 1
+ */
 function bit(bytes, index) {
   return (bytes[index >> 3] >> (7 - (index & 7))) & 1;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @param {int} start
+ * @param {int} length
+ * @returns {int}
+ * @requires bytes.length <= 1000 && 0 <= start && start <= 8000 && 0 <= length && length <= 32 && start + length <= bytes.length * 8
+ * @ensures 0 <= result && result < 2 ** length
+ */
 function bits(bytes, start, length) {
   let value = 0;
+  /** @invariant 0 <= index && index <= length && 0 <= value && value < 2 ** index */
   for (let index = 0; index < length; index += 1) {
     value = value * 2 + bit(bytes, start + index);
   }
   return value;
 }
 
+/**
+ * @param {number} value
+ * @param {number} divisor
+ * @returns {number}
+ * @requires Math.abs(value) <= 100000 && 1 <= divisor && divisor <= 360
+ * @ensures 0 <= result && result < divisor
+ */
 function positiveModulo(value, divisor) {
   return ((value % divisor) + divisor) % divisor;
 }
@@ -53,16 +76,38 @@ function cprNl(latitude) {
   return Math.floor((2 * Math.PI) / Math.acos(1 - numerator / denominator));
 }
 
+/**
+ * @param {number} longitude
+ * @returns {number}
+ * @requires -720 <= longitude && longitude <= 720
+ * @ensures -180 <= result && result <= 180
+ * @ensures !(-180 <= longitude && longitude <= 180) || result === longitude
+ */
 function normalizeLongitude(longitude) {
   let normalized = longitude;
+  /**
+   * @invariant normalized <= 720 && (longitude < -180 || normalized >= -180)
+   * @invariant longitude > 180 || normalized === longitude
+   * @decreases normalized > 540 ? 2n : normalized > 180 ? 1n : 0n
+   */
   while (normalized > 180) normalized -= 360;
+  /**
+   * @invariant -720 <= normalized && normalized <= 180
+   * @invariant longitude < -180 || longitude > 180 || normalized === longitude
+   * @decreases normalized < -540 ? 2n : normalized < -180 ? 1n : 0n
+   */
   while (normalized < -180) normalized += 360;
   return normalized;
 }
 
+/**
+ * @param {{ readonly latitude: number, readonly longitude: number } | null} reference
+ * @returns {boolean}
+ * @ensures !result || (reference !== null && Number.isFinite(reference.latitude) && Number.isFinite(reference.longitude))
+ */
 function validReference(reference) {
   return (
-    Boolean(reference) &&
+    !!reference &&
     Number.isFinite(reference.latitude) &&
     Number.isFinite(reference.longitude)
   );
@@ -110,6 +155,21 @@ function decodeLocalCpr(frame, reference) {
   return { latitude, longitude };
 }
 
+/**
+ * @param {number} latitudeIndex
+ * @param {number} zones
+ * @param {number} encoded
+ * @returns {number}
+ * @requires (zones === 59 || zones === 60) && Number.isInteger(latitudeIndex) && Math.abs(latitudeIndex) <= 60 && 0 <= encoded && encoded < 131072
+ * @ensures latitude: -90 <= result && result <= 90
+ */
+function globalLatitude(latitudeIndex, zones, encoded) {
+  const latitude =
+    (360 / zones) *
+    (positiveModulo(latitudeIndex, zones) + encoded / CPR_SCALE);
+  return latitude >= 270 ? latitude - 360 : latitude;
+}
+
 function decodeGlobalCpr(even, odd) {
   if (
     !even ||
@@ -120,12 +180,8 @@ function decodeGlobalCpr(even, odd) {
   const latitudeIndex = Math.floor(
     (59 * even.latitude - 60 * odd.latitude) / CPR_SCALE + 0.5,
   );
-  let evenLatitude =
-    6 * (positiveModulo(latitudeIndex, 60) + even.latitude / CPR_SCALE);
-  let oddLatitude =
-    (360 / 59) * (positiveModulo(latitudeIndex, 59) + odd.latitude / CPR_SCALE);
-  if (evenLatitude >= 270) evenLatitude -= 360;
-  if (oddLatitude >= 270) oddLatitude -= 360;
+  const evenLatitude = globalLatitude(latitudeIndex, 60, even.latitude);
+  const oddLatitude = globalLatitude(latitudeIndex, 59, odd.latitude);
   if (cprNl(evenLatitude) !== cprNl(oddLatitude)) return null;
 
   const useOdd = odd.receivedAt > even.receivedAt;
@@ -218,18 +274,45 @@ function decodeSurfaceMovement(movement) {
   return firstKt + (movement - firstCode) * stepKt;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {number | null}
+ * @requires bytes.length === 14
+ * @ensures result === null || (-1000 <= result && result <= 50175)
+ * @ensures result === null || (result + 1000) % 25 === 0
+ */
 function decodeAltitude(bytes) {
   if (!bit(bytes, 47)) return null;
   const encoded = (bits(bytes, 40, 7) << 4) | bits(bytes, 48, 4);
   return encoded * 25 - 1_000;
 }
 
+/**
+ * @param {Uint8Array} bytes
+ * @returns {string}
+ * @requires bytes.length === 14
+ * @ensures result.length <= 8
+ */
 function decodeCallsign(bytes) {
   let callsign = '';
   for (let index = 0; index < 8; index += 1) {
     callsign += CALLSIGN_CHARSET[bits(bytes, 40 + index * 6, 6)] || ' ';
   }
   return callsign.replace(/[_#]/g, ' ').trim();
+}
+
+/**
+ * @param {number} eastWest
+ * @param {number} northSouth
+ * @returns {number}
+ * @requires Math.abs(eastWest) <= 5000 && Math.abs(northSouth) <= 5000
+ * @ensures 0 <= result && result < 360
+ */
+function trackAngle(eastWest, northSouth) {
+  return positiveModulo(
+    (Math.atan2(eastWest, northSouth) * 180) / Math.PI,
+    360,
+  );
 }
 
 function decodeVelocity(bytes) {
@@ -243,10 +326,7 @@ function decodeVelocity(bytes) {
   const northSouth =
     (northSouthRaw - 1) * multiplier * (bit(bytes, 56) ? -1 : 1);
   const speedKt = hypot2(eastWest, northSouth);
-  const headingDeg = positiveModulo(
-    (Math.atan2(eastWest, northSouth) * 180) / Math.PI,
-    360,
-  );
+  const headingDeg = trackAngle(eastWest, northSouth);
   const verticalRaw = bits(bytes, 69, 9);
   const verticalRateFpm = verticalRaw
     ? (verticalRaw - 1) * 64 * (bit(bytes, 68) ? -1 : 1)
@@ -254,7 +334,13 @@ function decodeVelocity(bytes) {
   return { speedKt, headingDeg, verticalRateFpm };
 }
 
-/** Compute the 24-bit Mode S parity remainder. Valid extended squitters return zero. */
+/**
+ * Compute the 24-bit Mode S parity remainder. Valid extended squitters return zero.
+ * @param {Uint8Array} bytes
+ * @returns {int}
+ * @requires bytes.length <= 1000
+ * @ensures 0 <= result && result < 16777216
+ */
 export function modeSChecksum(bytes) {
   let remainder = 0;
   for (let index = 0; index < bytes.length * 8; index += 1) {

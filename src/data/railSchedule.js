@@ -83,8 +83,10 @@ const LIVE_DELAY_MAX_S = 86_400;
  * public message, SIRI VM's `Delay`), for a feed that publishes no trip
  * updates; null when it states none, or more than a day either way (a unit
  * error, not a late train).
- * @param {{delaySec?: unknown}|null|undefined} record
+ * @param {{ readonly delaySec?: number | null } | null | undefined} record
  * @returns {number|null} Seconds, positive when late.
+ * @ensures result === null || (-86400 <= result && result <= 86400)
+ * @ensures record !== null && record !== undefined || result === null
  */
 export function liveDelaySec(record) {
   const value = record?.delaySec;
@@ -287,10 +289,24 @@ export function schedulePackEndMs(raw) {
   return end;
 }
 
-/** First index whose start is greater than `ms`. */
+/**
+ * First index whose start is greater than `ms`.
+ * @param {readonly number[]} starts
+ * @param {number} ms
+ * @returns {int}
+ * @requires starts.length <= 1000000000
+ * @ensures 0 <= result && result <= starts.length
+ * @ensures result === 0 || starts[result - 1] <= ms
+ * @ensures result === starts.length || !(starts[result] <= ms)
+ */
 function upperBound(starts, ms) {
   let lo = 0;
   let hi = starts.length;
+  /**
+   * @invariant 0 <= lo && lo <= hi && hi <= starts.length
+   * @invariant lo === 0 || starts[lo - 1] <= ms
+   * @invariant hi === starts.length || !(starts[hi] <= ms)
+   */
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (starts[mid] <= ms) lo = mid + 1;

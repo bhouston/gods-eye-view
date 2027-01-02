@@ -66,7 +66,15 @@ function incidenceRangeKm(altitudeM, incidenceDeg) {
   return eta === null ? null : groundRangeKm(altitudeM, eta);
 }
 
-/** A band from `nearKm` to `farKm` out on one side of the track. */
+/**
+ * A band from `nearKm` to `farKm` out on one side of the track.
+ * @param {string} side
+ * @param {number} nearKm
+ * @param {number} farKm
+ * @returns {{ fromKm: number, toKm: number }}
+ * @requires nearKm <= farKm
+ * @ensures result.fromKm <= result.toKm
+ */
 function sideBand(side, nearKm, farKm) {
   return side === 'left'
     ? { fromKm: -farKm, toKm: -nearKm }
@@ -179,11 +187,15 @@ export function initialBearingDeg(from, to) {
  * Where the track has gaps: the index of each point that starts a new run,
  * the step before it longer than 1.5 × `stepMs` (times SGP4 could not
  * propagate were left out).
- * @param {Array<{atMs: number}>} track
+ * @param {readonly { readonly atMs: number }[]} track
  * @param {number} stepMs The step the track was sampled at.
- * @returns {number[]} Strictly increasing, each 0 < i < track.length.
+ * @returns {int[]} Strictly increasing, each 0 < i < track.length.
+ * @requires Number.isFinite(stepMs)
+ * @ensures stepMs > 0 || result.length === 0
+ * @ensures result.every((index) => 0 < index && index < track.length)
  */
 export function trackBreaks(track, stepMs) {
+  /** @type {int[]} */
   const breaks = [];
   if (!Array.isArray(track) || !(stepMs > 0)) return breaks;
   for (let i = 1; i < track.length; i += 1)

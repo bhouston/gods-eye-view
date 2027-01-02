@@ -16,10 +16,23 @@ const EARTH_RADIUS_KM = 6371.0088;
 
 const finiteVector = (v) =>
   Number.isFinite(v?.x) && Number.isFinite(v?.y) && Number.isFinite(v?.z);
+/**
+ * @param {number} m
+ * @returns {boolean}
+ * @ensures result === (-500 <= m && m <= 9000)
+ */
 const usableGround = (m) => Number.isFinite(m) && m >= -500 && m <= 9000;
 /** About the least an eye stands above the ground of its frame, metres. */
 const EYE_CLEARANCE_M = 2;
 // JSON writes negative zero as zero.
+/**
+ * @param {number} n
+ * @param {number} scale
+ * @returns {number}
+ * @requires (scale === 1 || scale === 1000000 || scale === 10000000) && Math.abs(n) <= 1e8
+ * @ensures !Object.is(result, -0)
+ * @ensures scale !== 1 || Number.isInteger(result)
+ */
 const rounded = (n, scale) => Math.round(n * scale) / scale + 0;
 const vector = (v, scale) => ({
   x: rounded(v.x, scale),
@@ -276,7 +289,13 @@ export function viewFrameReachKm(frame, ceilingM = 0) {
   return paddedKm(Math.min(horizon, farthest));
 }
 
-/** Live aircraft and analyst rows share the drawn height. Zero means ground. */
+/**
+ * Live aircraft and analyst rows share the drawn height. Zero means ground.
+ * @param {{ readonly onGround: boolean, readonly renderAltitudeM: number, readonly altitudeM: number } | null} record
+ * @returns {number}
+ * @ensures result >= 0 && Number.isFinite(result)
+ * @ensures record === null || record.onGround !== true || result === 0
+ */
 export function seenHeightM(record) {
   if (!record || record.onGround === true) return 0;
   const drawn = record.renderAltitudeM;

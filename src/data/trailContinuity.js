@@ -71,9 +71,14 @@ const METRES_PER_NM = 1852;
  * test is skipped for a simulated contact.
  * @param {number} deltaMs - Later point's time minus the earlier one's.
  * @param {number} distanceM - Great-circle distance between the points.
- * @param {{simulated?: boolean}} [options] - `simulated`: both points are a
+ * @param {{ readonly simulated?: boolean }} [options] - `simulated`: both points are a simulated contact's, whose speed is never a reason to break.
  *   simulated contact's, whose speed is never a reason to break.
  * @returns {boolean}
+ * @requires !(distanceM < 0)
+ * @ensures deltaMs > 0 || result
+ * @ensures !(deltaMs > 0 && deltaMs <= 10800000 && distanceM <= 185) || !result
+ * @ensures !(deltaMs > 10800000) || result
+ * @ensures !(simulated && deltaMs > 0 && deltaMs <= 2880000 && Number.isFinite(distanceM)) || !result
  */
 export function trailPairBreaks(
   deltaMs,
@@ -103,9 +108,12 @@ export function trailPairBreaks(
  * rules apply to it.
  * @param {number} deltaMs - Current time minus the body point's time.
  * @param {number} distanceM - Distance from the body point to the aircraft.
- * @param {{simulated?: boolean}} [options] - `simulated`: the aircraft is a
+ * @param {{ readonly simulated?: boolean }} [options] - `simulated`: the aircraft is a simulated contact.
  *   simulated contact.
  * @returns {boolean}
+ * @requires !(distanceM < 0)
+ * @ensures !result || deltaMs > 0
+ * @ensures !result || simulated || distanceM <= 150000
  */
 export function trailHeadJoins(deltaMs, distanceM, { simulated = false } = {}) {
   return (
@@ -190,6 +198,8 @@ export function trailBackfillFixes(waypoints) {
  * @param {boolean} nextOnGround - Whether the later point is on the ground.
  * @param {number} deltaMs - Later point's time minus the earlier one's.
  * @returns {boolean}
+ * @ensures prevOnGround !== nextOnGround || !result
+ * @ensures !(deltaMs <= 300000) || !result
  */
 export function trailGroundTransitionBreaks(
   prevOnGround,
@@ -262,9 +272,12 @@ export function joinTrailBackfill(
  * the delayed display) are reached by the head segment instead, so the trail
  * never runs past the aircraft, and once the display passes the newest
  * report the body ends there.
- * @param {object[]} fixes
+ * @param {readonly { readonly timeMs: number }[]} fixes
  * @param {number} displayMs - Time the aircraft is drawn at.
- * @returns {number}
+ * @returns {int}
+ * @ensures 0 <= result && result <= fixes.length
+ * @ensures result === 0 || !(fixes[result - 1].timeMs > displayMs)
+ * @ensures result === fixes.length || fixes[result].timeMs > displayMs
  */
 export function trailBodyCount(fixes, displayMs) {
   let count = fixes.length;
@@ -384,8 +397,10 @@ export function trailHeadCurvePoints(fixes, count, displayMs) {
 /**
  * The time of the trail's newest report: the time the trail runs to for an
  * aircraft drawn past its newest fix.
- * @param {object[]} fixes - The trail, chronological.
+ * @param {readonly { readonly timeMs: number }[]} fixes - The trail, chronological.
  * @returns {number} Epoch ms; NaN for an empty trail.
+ * @ensures fixes.length > 0 || Number.isNaN(result)
+ * @ensures fixes.length === 0 || Object.is(result, fixes[fixes.length - 1].timeMs)
  */
 export function trailNewestMs(fixes) {
   return fixes.length ? fixes[fixes.length - 1].timeMs : NaN;

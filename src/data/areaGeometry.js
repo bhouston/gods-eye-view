@@ -22,7 +22,15 @@
 import { hypot2 } from '../geo/vector.js';
 
 const EARTH_RADIUS_KM = 6371;
-const toRad = (degrees) => (degrees * Math.PI) / 180;
+/**
+ * @param {number} degrees
+ * @returns {number}
+ * @ensures degrees !== 0 || result === 0
+ * @ensures !(Math.abs(degrees) <= 360) || Math.abs(result) <= 2 * Math.PI
+ */
+function toRad(degrees) {
+  return (degrees * Math.PI) / 180;
+}
 
 const validPair = (p) =>
   Array.isArray(p) &&
@@ -31,6 +39,14 @@ const validPair = (p) =>
   Math.abs(p[0]) <= 540 &&
   Math.abs(p[1]) <= 90;
 
+/**
+ * @param {readonly [number, number]} a
+ * @param {readonly [number, number]} b
+ * @param {number} [eps]
+ * @returns {boolean}
+ * @requires 0 <= eps
+ * @ensures !(Number.isFinite(a[0]) && Number.isFinite(a[1]) && a[0] === b[0] && a[1] === b[1]) || result
+ */
 const samePoint = (a, b, eps = 1e-9) =>
   Math.abs(a[0] - b[0]) <= eps && Math.abs(a[1] - b[1]) <= eps;
 
@@ -102,6 +118,11 @@ export function unwrapRing(ring) {
   return shift === 0 ? out : ring;
 }
 
+/**
+ * @param {readonly (readonly [number, number])[]} ring
+ * @returns {number[]}
+ * @ensures result.length === 4
+ */
 function ringBbox(ring) {
   let w = Infinity;
   let s = Infinity;
@@ -116,10 +137,19 @@ function ringBbox(ring) {
   return [w, s, e, n];
 }
 
-/** Even-odd ray cast. */
+/**
+ * Even-odd ray cast.
+ * @param {readonly (readonly [number, number])[]} ring
+ * @param {number} lon
+ * @param {number} lat
+ * @returns {boolean}
+ * @ensures ring.length > 0 || result === false
+ */
 function pointInRingXY(ring, lon, lat) {
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+  let j = ring.length - 1;
+  /** @invariant 0 <= i && (ring.length === 0 ? !inside : 0 <= j && j < ring.length) */
+  for (let i = 0; i < ring.length; i += 1) {
     const xi = ring[i][0];
     const yi = ring[i][1];
     const xj = ring[j][0];
@@ -129,10 +159,18 @@ function pointInRingXY(ring, lon, lat) {
       lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi
     )
       inside = !inside;
+    j = i;
   }
   return inside;
 }
 
+/**
+ * @param {number} lon
+ * @returns {number}
+ * @requires Number.isFinite(lon)
+ * @ensures 0 <= result && result <= 360
+ * @ensures !(0 <= lon && lon < 360) || result === lon
+ */
 const wrap360 = (lon) => {
   const wrapped = lon % 360;
   return wrapped < 0 ? wrapped + 360 : wrapped;
@@ -265,7 +303,14 @@ export function pointInPreparedArea(prepared, lat, lon) {
   return false;
 }
 
-/** Spherical-excess ring area in km² (unsigned). */
+/**
+ * Spherical-excess ring area in km² (unsigned).
+ * @param {readonly (readonly [number, number])[]} ring
+ * @returns {number}
+ * @requires ring.every((p) => Math.abs(p[0]) <= 1000 && Math.abs(p[1]) <= 90)
+ * @ensures ring.length >= 3 || result === 0
+ * @ensures Number.isNaN(result) || result >= 0
+ */
 export function ringAreaKm2(ring) {
   const n = ring.length;
   if (n < 3) return 0;

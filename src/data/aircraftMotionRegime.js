@@ -116,6 +116,9 @@ export const CHORD_COURSE_M = 30;
  * it slid across the map facing anywhere).
  * @param {number} chordLenM
  * @returns {number}
+ * @ensures 0 <= result && result <= 1
+ * @ensures !(chordLenM <= 10) || result === 0
+ * @ensures !(chordLenM >= 30) || result === 1
  */
 export function chordCourseWeight(chordLenM) {
   if (!(chordLenM > CHORD_NOISE_M)) return 0;

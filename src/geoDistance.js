@@ -18,8 +18,9 @@ const RADIANS_TO_DEGREES = 180 / Math.PI;
  * Longitudes are not implicitly wrapped because an out-of-range value usually
  * indicates a broken coordinate contract at the caller.
  *
- * @param {*} point
+ * @param {{ readonly lat: number, readonly lon: number }} point
  * @returns {point is GeoPoint}
+ * @ensures result === (-90 <= point.lat && point.lat <= 90 && -180 <= point.lon && point.lon <= 180)
  */
 export function isGeoPoint(point) {
   return (
@@ -73,7 +74,14 @@ export function greatCircleMeters(from, to) {
   return greatCircleKm(from, to) * 1000;
 }
 
-/** Wrap a longitude, or a difference of two, into [-180, 180]: the short way round. */
+/**
+ * Wrap a longitude, or a difference of two, into [-180, 180]: the short way round.
+ * @param {number} lon
+ * @returns {number}
+ * @requires Number.isFinite(lon)
+ * @ensures -180 <= result && result <= 180
+ * @ensures !(-180 <= lon && lon <= 180) || result === lon
+ */
 export function wrapLon(lon) {
   if (lon >= -180 && lon <= 180) return lon;
   return ((((lon + 180) % 360) + 360) % 360) - 180;
@@ -160,16 +168,20 @@ export function destinationPoint(
  * @param {number} lat
  * @param {number} lon
  * @returns {boolean}
+ * @ensures ring.length >= 3 || result === false
  */
 export function pointInRing(ring, lat, lon) {
   if (!Array.isArray(ring) || ring.length < 3) return false;
   let inside = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
+  let j = ring.length - 1;
+  /** @invariant 0 <= i && (ring.length === 0 ? !inside : 0 <= j && j < ring.length) */
+  for (let i = 0; i < ring.length; i += 1) {
     const [xi, yi] = ring[i];
     const [xj, yj] = ring[j];
     const intersects =
       yi > lat !== yj > lat && lon < ((xj - xi) * (lat - yi)) / (yj - yi) + xi;
     if (intersects) inside = !inside;
+    j = i;
   }
   return inside;
 }

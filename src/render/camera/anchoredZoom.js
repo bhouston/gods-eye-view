@@ -32,12 +32,19 @@ const MAX_STANDOFF_M = 100_000;
  * orbit.
  * @param {{minRangeM?: number, speedMps?: number}} anchor
  * @returns {number} Metres.
+ * @requires minRangeM === undefined || minRangeM <= 1e12
+ * @ensures result >= 150
+ * @ensures minRangeM === undefined || !Number.isFinite(minRangeM) || result >= minRangeM
+ * @ensures (minRangeM !== undefined && minRangeM > 100000) || result <= 100000
  */
 export function anchoredStandoffM({ minRangeM, speedMps } = {}) {
-  const moving = Number.isFinite(speedMps) ? Math.max(0, speedMps) : 0;
+  const moving =
+    typeof speedMps === 'number' && Number.isFinite(speedMps)
+      ? Math.max(0, speedMps)
+      : 0;
   return Math.max(
     MIN_STANDOFF_M,
-    Number.isFinite(minRangeM) ? minRangeM : 0,
+    typeof minRangeM === 'number' && Number.isFinite(minRangeM) ? minRangeM : 0,
     Math.min(MAX_STANDOFF_M, moving * STANDOFF_SECONDS),
   );
 }
@@ -47,6 +54,9 @@ export function anchoredStandoffM({ minRangeM, speedMps } = {}) {
  * turns each wheel event into a 7.5°-per-unit arc). Positive zooms in.
  * @param {number} wheelDelta From `cesiumWheelDelta`.
  * @returns {number}
+ * @ensures !(wheelDelta > 0) || result >= 0
+ * @ensures !(wheelDelta < 0) || result <= 0
+ * @ensures wheelDelta !== 0 || result === 0
  */
 export function cesiumWheelArcPx(wheelDelta) {
   return Number.isFinite(wheelDelta) ? 7.5 * ((wheelDelta * Math.PI) / 180) : 0;
@@ -62,6 +72,9 @@ export function cesiumWheelArcPx(wheelDelta) {
  * @param {number} seconds Since the event.
  * @param {number} inertiaZoom The controller's.
  * @returns {number} Signed px, like `arcPx`.
+ * @requires 0 <= inertiaZoom && Math.abs(arcPx) <= 1e6
+ * @ensures result === 0 || Math.abs(result) >= 0.5
+ * @ensures Math.abs(result) <= Math.abs(arcPx)
  */
 export function cesiumZoomCoastPx(arcPx, seconds, inertiaZoom) {
   if (!(inertiaZoom < 1) || !(seconds >= 0) || !Number.isFinite(arcPx))
@@ -77,10 +90,13 @@ export function cesiumZoomCoastPx(arcPx, seconds, inertiaZoom) {
  * the travel capped at `maximumMovementRatio` of the screen), so an anchored
  * zoom feels like any other: inward toward a stand-off instead of the
  * surface, never past it; outward away from the thing.
- * @param {{distanceM: number, standoffM: number, arcPx: number,
- *   zoomFactor?: number, heightPx: number, maximumMovementRatio?: number}} step
+ * @param {{ readonly distanceM: number, readonly standoffM: number, readonly arcPx: number, readonly zoomFactor: number, readonly heightPx: number, readonly maximumMovementRatio: number }} step
  *   `arcPx` from `cesiumWheelArcPx` or `cesiumZoomCoastPx` (positive zooms in).
  * @returns {number} The distance to the thing after the step, metres.
+ * @requires 0 < distanceM && distanceM <= 1e9 && 150 <= standoffM && standoffM <= 1e9 && 1 <= heightPx && heightPx <= 20000 && Math.abs(arcPx) <= 1e6 && !(zoomFactor > 1000) && !(maximumMovementRatio > 1000)
+ * @ensures !(arcPx > 0 && distanceM < standoffM) || result === distanceM
+ * @ensures !(arcPx < 0) || result >= distanceM
+ * @ensures arcPx !== 0 || result === distanceM
  */
 export function anchoredZoomDistanceM({
   distanceM,
@@ -123,6 +139,9 @@ export function anchoredEye(eye, target, nextDistanceM) {
  * positive delta zooms in.
  * @param {{deltaY: number, deltaMode: number}} event
  * @returns {number}
+ * @ensures Number.isFinite(result) || (event !== null && event !== undefined && Math.abs(event.deltaY) > 1e300)
+ * @ensures event === null || event === undefined || !(event.deltaY < 0) || !Number.isFinite(event.deltaY) || result > 0
+ * @ensures event === null || event === undefined || !(event.deltaY > 0) || !Number.isFinite(event.deltaY) || result < 0
  */
 export function cesiumWheelDelta(event) {
   const dy = Number(event?.deltaY);
@@ -140,6 +159,10 @@ export function cesiumWheelDelta(event) {
  * @param {{x: number, y: number}} cursor
  * @param {boolean} inFront
  * @returns {boolean}
+ * @requires screen === null || Number.isFinite(screen.y)
+ * @requires Number.isFinite(cursor.x) && Number.isFinite(cursor.y)
+ * @ensures (inFront && screen !== null) || !result
+ * @ensures !(inFront && screen !== null && screen.x === cursor.x && screen.y === cursor.y) || result
  */
 export function cursorOnAnchor(screen, cursor, inFront) {
   if (!inFront || !screen || !Number.isFinite(screen.x)) return false;

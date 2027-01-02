@@ -28,7 +28,15 @@ const CAMERA_EVENTS = Object.freeze([
   'flightEnd',
 ]);
 
-/** How far an angle moved, as a fraction of π, the short way round. */
+/**
+ * How far an angle moved, as a fraction of π, the short way round.
+ * @param {number} a
+ * @param {number} b
+ * @returns {number}
+ * @requires Math.abs(a) <= 100 && Math.abs(b) <= 100
+ * @ensures 0 <= result && result <= 1
+ * @ensures a !== b || result === 0
+ */
 const angleDelta = (a, b) => {
   const d = Math.abs(a - b) % TWO_PI;
   return (d > Math.PI ? TWO_PI - d : d) / Math.PI;

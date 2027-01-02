@@ -1,4 +1,11 @@
-/** Normalize a heading into the [0, 360) range; 0 when it is not finite. */
+/**
+ * Normalize a heading into the [0, 360) range; 0 when it is not finite.
+ * @param {number} value
+ * @returns {number}
+ * @ensures 0 <= result && result < 360
+ * @ensures !(0 <= value && value < 360) || result === value
+ * @ensures Number.isFinite(value) || result === 0
+ */
 export function normalizeHeading(value) {
   if (!Number.isFinite(value)) return 0;
   // Only a negative remainder takes the extra turn, so a positive bearing
@@ -12,6 +19,10 @@ export function normalizeHeading(value) {
  * Whole degrees for display, 0–359. 359.5° and above rounds to north (0),
  * and negative or multi-turn values wrap. Null when the value is not finite,
  * so each caller keeps its own placeholder.
+ * @param {number} value
+ * @returns {number | null}
+ * @ensures (result === null) === !Number.isFinite(value)
+ * @ensures result === null || (Number.isInteger(result) && 0 <= result && result <= 359)
  */
 export function roundHeadingDegrees(value) {
   if (!Number.isFinite(value)) return null;

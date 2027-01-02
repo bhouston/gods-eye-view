@@ -51,17 +51,41 @@ export const addSeconds = (julianDate, seconds, result) =>
     result ?? {},
   );
 
-/** `JulianDate.totalDays`. */
+/**
+ * `JulianDate.totalDays`.
+ * @param {{ readonly dayNumber: int, readonly secondsOfDay: number }} julianDate
+ * @returns {number}
+ * @requires 0 <= julianDate.dayNumber && julianDate.dayNumber <= 1e8 && 0 <= julianDate.secondsOfDay && julianDate.secondsOfDay < 86400
+ * @ensures julianDate.dayNumber <= result
+ */
 export const totalDays = (julianDate) =>
   julianDate.dayNumber + julianDate.secondsOfDay / SECONDS_PER_DAY;
 
-/** `JulianDate.secondsDifference`: `left` minus `right`, seconds. */
+/**
+ * `JulianDate.secondsDifference`: `left` minus `right`, seconds.
+ * @param {{ readonly dayNumber: int, readonly secondsOfDay: number }} left
+ * @param {{ readonly dayNumber: int, readonly secondsOfDay: number }} right
+ * @returns {number}
+ * @requires Math.abs(left.dayNumber) <= 1e8 && Math.abs(right.dayNumber) <= 1e8
+ * @requires 0 <= left.secondsOfDay && left.secondsOfDay < 86400 && 0 <= right.secondsOfDay && right.secondsOfDay < 86400
+ * @ensures !(left.dayNumber > right.dayNumber) || result >= 0
+ * @ensures !(left.dayNumber < right.dayNumber) || result <= 0
+ * @ensures left.dayNumber !== right.dayNumber || left.secondsOfDay !== right.secondsOfDay || result === 0
+ */
 export function secondsDifference(left, right) {
   const dayDifference = (left.dayNumber - right.dayNumber) * SECONDS_PER_DAY;
   return dayDifference + (left.secondsOfDay - right.secondsOfDay);
 }
 
-/** `JulianDate.compare`: negative when `left` is earlier. */
+/**
+ * `JulianDate.compare`: negative when `left` is earlier.
+ * @param {{ readonly dayNumber: number, readonly secondsOfDay: number }} left
+ * @param {{ readonly dayNumber: number, readonly secondsOfDay: number }} right
+ * @returns {number}
+ * @requires Number.isFinite(left.dayNumber) && Number.isFinite(right.dayNumber) && Number.isFinite(left.secondsOfDay) && Number.isFinite(right.secondsOfDay)
+ * @ensures (result < 0) === (left.dayNumber < right.dayNumber || (left.dayNumber === right.dayNumber && left.secondsOfDay < right.secondsOfDay))
+ * @ensures (result === 0) === (left.dayNumber === right.dayNumber && left.secondsOfDay === right.secondsOfDay)
+ */
 export function compareJulian(left, right) {
   const julianDayNumberDifference = left.dayNumber - right.dayNumber;
   if (julianDayNumberDifference !== 0) return julianDayNumberDifference;
