@@ -97,7 +97,7 @@
     "puppeteer": "^25.16.0",
     "sharp": "^0.35.4",
     "typescript": "5.9.3",
-    "verifyscript": "0.0.24",
+    "verifyscript": "0.0.26",
     "vite": "^8.4.2",
     "vite-plugin-cesium": "^1.2.23",
     "ws": "^8.21.0"
